@@ -1,0 +1,28 @@
+name = "cDFT_Lean"
+version = "0.1.0"
+keywords = ["math"]
+defaultTargets = ["CDFT"]
+
+# Deliberately Mathlib-ONLY.  This project formalises statements about cDFT functionals
+# (weights, weighted densities, the tail treatments) and must not depend on the FMSA Lean
+# project in any direction -- see README.md.
+
+[leanOptions]
+pp.unicode.fun = true # pretty-prints `fun a ↦ b`
+relaxedAutoImplicit = false
+weak.linter.mathlibStandardSet = true
+maxSynthPendingDepth = 3
+# `weak.` defers the option until Mathlib registers it; a plain entry is an unknown `-D` at
+# parse time and breaks the build.
+weak.linter.style.longLine = false
+# The inherited research files have no uniform copyright/license header. Preserve
+# their provenance rather than inventing attribution; keep all other linters on.
+weak.linter.style.header = false
+
+[[require]]
+name = "mathlib"
+git = "https://github.com/leanprover-community/mathlib4.git"
+rev = "v4.33.1"
+
+[[lean_lib]]
+name = "CDFT"

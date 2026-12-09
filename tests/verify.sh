@@ -1,15 +1,18 @@
 #!/bin/bash
 # Check a build against results of the paper.
-# usage: tests/verify.sh BUILD_DIR [--slow]
+# usage: tests/verify.sh BUILD_DIR [--slow] [--theory]
 #   fast (seconds): hard wall, two-Yukawa fluid, T* = 1.5, rho_b sigma^3 = 0.430538, members
 #       feWDA, kWDA, kWDAfe; the profiles must equal the paper's to 1e-12 (they were bit-identical,
 #       kWDAfe within 2e-14, on the reference build: GCC 13.3, x86-64, Eigen 3.4, FFTW 3.3.10).
 #   --slow (about 4 min): IRMOF-1, CH4 + CO2, 313.15 K, 24.91 bar (axis point 17), kWDAfe from a
 #       cold start; the excess molecules per cell must agree with the paper's (seeded) values,
 #       CH4 16.615215 and CO2 68.249374, to 1e-5 relative (the solver tolerance).
+#   --theory (about 15 s, needs SymPy and NumPy): the exact-arithmetic checks of theory/ (theory/check.sh).
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
-B=$(cd "${1:?usage: verify.sh BUILD_DIR [--slow]}" && pwd); SLOW=${2:-}
+B=$(cd "${1:?usage: verify.sh BUILD_DIR [--slow] [--theory]}" && pwd); shift
+SLOW=; THEORY=
+for a in "$@"; do case $a in --slow) SLOW=--slow;; --theory) THEORY=1;; *) echo "unknown option $a"; exit 2;; esac; done
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 fail=0
 for m in feWDA kWDA kWDAfe; do
@@ -44,5 +47,6 @@ print(f"IRMOF-1 24.91 bar kWDAfe  CH4 {n[0]:.6f} CO2 {n[1]:.6f}  max rel. dev. {
 sys.exit(0 if ok else 1)
 PY
 fi
+if [ -n "$THEORY" ]; then "$here/../theory/check.sh" || fail=1; fi
 [ $fail = 0 ] && echo "all checks passed" || echo "SOME CHECKS FAILED"
 exit $fail

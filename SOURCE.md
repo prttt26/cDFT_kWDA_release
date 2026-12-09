@@ -28,3 +28,10 @@ internal documents that are not part of this release).
 `inputs/irmof1/axis50.dat` is the density axis of the paper's IRMOF-1 isotherms with a new header,
 and `make_input.py` is the development input writer with its template path made local (it writes
 byte-identical inputs).
+
+`theory/` is copied from the project's theory repository (prttt26/cDFT_theoretical_verification,
+private): the reports, SymPy checks, scripts and certificates at commit 8d1bc0a, and the scRDA report,
+scripts and Lean files at 544e7f2 of its branch research/scrda-bracket-selection. Absolute paths were
+replaced by placeholders and links to Chinese-language twins removed; nothing else was changed.
+`cDFT_Lean/CDFT.lean` is new: it imports the thirteen included modules (the theory repository's root
+imports all of its modules).
