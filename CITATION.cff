@@ -12,6 +12,11 @@ authors:
     orcid: "https://orcid.org/0000-0002-4582-5941"
     affiliation: "University of California, Riverside"
 license: Apache-2.0
+doi: 10.5281/zenodo.25023815
+identifiers:
+  - type: doi
+    value: 10.5281/zenodo.25023815
+    description: "Zenodo archive of the releases of this repository (all versions)"
 repository-code: "https://github.com/prttt26/cDFT_kWDA_release"
 preferred-citation:
   type: article

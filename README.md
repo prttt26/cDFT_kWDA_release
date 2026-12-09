@@ -5,6 +5,10 @@ Source code of the classical density-functional theory (cDFT) programs used in
 > R. Pan and J. Wu, *Analytical direct correlation functions in classical density-functional theory:
 > FFT-separable FMSA kernels and periodic-cell approximations for mixture adsorption* (in preparation).
 
+Releases of this repository are archived in Zenodo:
+[doi:10.5281/zenodo.25023815](https://doi.org/10.5281/zenodo.25023815) (the DOI of all versions;
+each version has its own DOI on that page).
+
 The repository holds the two programs of the paper and, in `theory/`, the proofs and exact checks
 behind statements of its Supporting Information:
 
@@ -101,4 +105,4 @@ of this repository, and their results are in the data record.
 ## License and citation
 
 Code, including `theory/`: Apache License 2.0 (`LICENSE`). Please cite the paper above; `CITATION.cff` gives the
-software citation.
+software citation (Zenodo, doi:10.5281/zenodo.25023815).
