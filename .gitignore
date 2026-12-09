@@ -1,0 +1,3 @@
+build/
+*.dat.out
+__pycache__/

@@ -1,0 +1,25 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the paper and this software as below."
+type: software
+title: "cDFT_kWDA_release: classical DFT programs with FMSA kernels for planar and periodic adsorption"
+authors:
+  - family-names: Pan
+    given-names: Runtong
+    orcid: "https://orcid.org/0000-0002-1082-7218"
+    affiliation: "University of California, Riverside"
+  - family-names: Wu
+    given-names: Jianzhong
+    orcid: "https://orcid.org/0000-0002-4582-5941"
+    affiliation: "University of California, Riverside"
+license: Apache-2.0
+repository-code: "https://github.com/prttt26/cDFT_kWDA_release"
+preferred-citation:
+  type: article
+  title: "Analytical direct correlation functions in classical density-functional theory: FFT-separable FMSA kernels and periodic-cell approximations for mixture adsorption"
+  authors:
+    - family-names: Pan
+      given-names: Runtong
+    - family-names: Wu
+      given-names: Jianzhong
+  journal: "The Journal of Chemical Physics"
+  status: in-preparation

@@ -1,0 +1,749 @@
+# ─────────────────────────────────────────────────────────────────────────
+# cDFT_engine sample input -- IRMOF-1 (MOF-5) with CH4 + CO2 at 400 K
+#
+# Regenerated from old/MOF_ads_cDFT_old/input.dat.  The 424 atomic POSITIONS
+# are copied verbatim; what changed:
+#
+#   * the type table is 4 records, not 424.  The original declared one type per
+#     atom, all 424 of them, carrying only 4 distinct (sigma, epsilon) pairs;
+#     the atom list now references those 4 by TypeID.
+#   * the atom block carries an explicit serial: ID TypeID x y z, five columns
+#     where the original had four.  The original's single `ID` column was the
+#     TYPE reference despite its name; naming both removes the trap.  The serial
+#     is redundant, which is what makes it useful -- a duplicated line among 424
+#     is the realistic hand-editing mistake and nothing else in the format would
+#     notice.  The 4-column form is still read.
+#   * the four cutoffs are separated (see below), and the prototype's combined
+#     control line (Read_Vext EOS Cutoff Diff_EOS N3_cutoff) is split so each
+#     field sits with what it belongs to.  Both layouts are read.
+#   * comments.
+#
+# ELEMENTS.  Not guessed -- confirmed two independent ways.  The (sigma,
+# epsilon) pairs are exactly the UFF parameters of Zn3+2 / O_3 / C_R / H_, and
+# the atom counts they are used by, 32 / 104 / 192 / 96, are exactly IRMOF-1's
+# stoichiometry: Zn4O(BDC)3 with Z = 8 gives 32 Zn, 8 mu4-O + 96 carboxylate O,
+# 192 C and 96 H.
+#
+# LAYOUT.  The file has two halves.  Everything down to the cutoff block
+# describes the FLUID and the run; everything after it describes the FRAMEWORK.
+# The cutoff block sits on that seam rather than at the end of the file for a
+# practical reason: it is the part you actually edit, and after it come 428
+# lines of framework.
+#
+# COMMENTS.  Everything from '#' to end of line is dropped, so whole-line and
+# TRAILING comments both work.  A line is data if what remains is non-empty and
+# entirely numeric -- which is also how the format's own text headers are
+# recognised, and why they need no marker.
+#
+# THE FOUR CUTOFFS, which the original format ran together under one name:
+#
+#   Cutoff                  framework-fluid range, in A.  Used by the atom-sum
+#                           external potential.  0 = NO CUTOFF: the range is
+#                           then derived from Framework_tolerance and the mean
+#                           field beyond it is added back analytically.
+#   Fluid_fluid_cutoff      the fluid's OWN attractive tail range, in A.  A
+#                           different interaction entirely; it enters the tail
+#                           convolution, not the external field.  0 = let the
+#                           application choose (it uses half the box).
+#   Vext_exclusion          not a length: the value of beta*V above which a cell
+#                           is dropped from the variable set, because
+#                           exp(-beta V) has underflowed to zero.  200 is the
+#                           engine default; 50 gives a bit-identical answer on
+#                           this system in a quarter of the Newton iterations.
+#   N3_cutoff               the prototype's packing-fraction guard.  Read and
+#                           IGNORED -- this engine has representability checks.
+#
+# WHY Cutoff = 0 HERE.  The original file used 12.9 A, which is exactly L/2 --
+# the most a minimum-image code can use.  Measured on this system, that puts
+# the Henry constant 11.8% below converged and the excess uptake ~21% low.
+# Set it back to 12.9 to reproduce the prototype exactly (bit for bit).
+# ─────────────────────────────────────────────────────────────────────────
+
+# ══ box and grid ═════════════════════════════════════════════════════════
+Nmaxx Nmaxy Nmaxz
+1000 1000 1000
+Lxa Lyb Lzc dL
+25.832 25.832 25.832 0.5
+Alpha Beta Gamma
+90.00   90.00   90.00
+
+# ══ the fluid ════════════════════════════════════════════════════════════
+# Only the temperature is used; Kapa, Delta_Max and Torr belong to the
+# prototype's own solver and transport model.
+Temperature(K) Kapa Delta_Max Torr
+400.0    0.950000    2.000000    0.100000
+Kind_of_gas
+2
+Name Epsilon(K) Sigma(A) Bulk_Density(molec/A^3)
+0 148.0 3.73 2.41559676221907e-07   # CH4, TraPPE united atom
+1 236.1 3.75 2.41559676221907e-07   # CO2, single site
+# Gas-gas pair overrides; 0 of them here.  These do NOT enter the framework
+# potential -- that mixes framework against gas -- they belong to the BulkModel.
+#
+# A line may be written with 3 fields (Id1 Id2 Epsilon) or 4 (... Sigma), and
+# the two columns are not equally overridable:
+#
+#   Epsilon  is a free per-pair number.  In FMSA it enters only as the tail
+#            amplitude, k_bare(i,j) = k_amp * eps_mix(i,j) * radii(i,j).
+#   Sigma    is NOT.  FMSA's analytic solution is built on ADDITIVE hard cores,
+#            radii(i,j) = (sigma_i + sigma_j)/2, and the Baxter factorisation,
+#            the Wiener-Hopf step and the closed-form propagators all assume it.
+#            A non-additive core is a different problem, not a different
+#            parameter.  So the column may be left off, and if present it must
+#            equal the additive mean -- a file asking for anything else is
+#            refused rather than quietly solved with the additive value.
+Special_case
+0
+Id1 Id2 Epsilon(K) [Sigma(A)]
+# ── the control block is read BY NAME ───────────────────────────────────
+# The header line below is not decoration: the reader matches on it.  So a
+# field is OMITTED by leaving it out of the header -- there is no placeholder
+# to write -- and a name the engine does not know is an error rather than a
+# value landing in the wrong slot.  Order does not matter.
+#
+# Known fields:  EOS  EOS_route  HS_functional  HS_form  DCF_model  Weight_shape
+#                Weight_radius  Weight_coefficients  Bulk_model  Closure
+# Every field is optional. Omitted selectors take their ModelSpec defaults.
+# EOS_route is legal only when EOS = 0; Weight_radius belongs to the sphere;
+# Weight_coefficients belongs to the packing weight.
+#
+# ⚠ `Tail_average` IS GONE and is REFUSED with a message naming its replacement.
+#   One integer used to carry the weight's SHAPE, its DENSITY DEPENDENCE and its
+#   COEFFICIENT SOURCE at once; those are three fields now.  -1 (the old
+#   `unspecified` sentinel) or 2 maps to Weight_shape 2 with an EXPLICIT
+#   Weight_radius 0.5. Omitting the new fields uses the current radius 1.0 d;
+#   write 0.5 to reproduce an archived run. See cDFT_engine/WEIGHTSPEC.md.
+#
+# A file with no header at all still reads: the old positional 4-field layout
+# and the prototype's 5-field one are both still accepted.
+#
+# ══ the hard-sphere side ═══════════════════════════════════════════════
+# Nothing below this line is about the tail.  FMT weights are analytic and
+# already non-local, so the core never needs a density approximation -- the
+# hard-sphere side and the tail ladder are genuinely separate subjects, and
+# now that the control block is read by name they no longer have to share a
+# line either.
+#
+# HS_functional  hard-sphere FMT functional.  0 = White-Bear I, 1 = White-Bear
+#                II, 2 = Rosenfeld. 
+# HS_form        how that functional is WRITTEN, as opposed to which it is.
+#                  0 = standard, with vector weighted densities
+#                  1 = scalar, with the vector densities eliminated.  WHICH
+#                      scalar form follows from HS_functional, because they are
+#                      different constructions:
+#                        Rosenfeld -> Kierlik-Rosinberg, an exact rewrite in
+#                          four scalar weights (it satisfies the closure
+#                          condition phi = A'/24pi);
+#                        White Bear I/II -> the extended form, since both
+#                          violate that condition: the vector sector goes into
+#                          two Laplacian terms (three extra scalar densities,
+#                          a count independent of the number of species).
+#                      Both are implemented and checked against the vector path
+#                      to round-off.  They cost RESOLUTION: the scalar weights
+#                      are more singular in real space and so do not decay in
+#                      Fourier.  Measured for KR, |grad| against the vector
+#                      path: 3.5e-08 at R/dz = 0.64, 1.0e-15 by R/dz = 1.3.
+
+# At this state point (eta ~ 9e-06) all three HS functionals agree to 2e-15,
+# because they differ at O(eta^2).  They are 7.9% apart at eta = 0.455.
+HS_functional  HS_form
+1              0
+
+# ══ the tail side ══
+# Bulk_model names WHICH model is mounted (0 = the engine's own LJ/MSA fluid,
+# 1 = FMSA) instead of leaving it to be inferred from EOS and DCF_model.  Left
+# out -- as here -- it is inferred exactly as it always was.  Write it when you
+# want FMSA's model with a MEAN-FIELD kernel: that is the mean field of the 2YK
+# fit rather than of the true LJ, the two differ by 14-17% in the second
+# moment, and the inference cannot express it.═════════════════════════════════════════════
+# EOS            what KIND of equation of state supplies the bulk free energy.
+#                This is the axis that decides which cells of the table below
+#                exist, so it names the kind rather than a particular
+#                correlation:
+#                  0 = the MOUNTED MODEL's own -- microscopically supported, so
+#                      it comes WITH a kernel and can pair with it.  Which
+#                      thermodynamic route is a separate field, EOS_route,
+#                      because a route is a choice only here.
+#                  1 = a BULK-ONLY correlation: no c(r), no g(r), no functional.
+#                      It crosses the seam as a scalar and cannot supply a
+#                      kernel -- which is the single reason its whole
+#                      DCF_model >= 1 row is empty.  Today: MBWR.
+#                  2 = NONE.  Not an equation of state added on: the
+#                      functional's own bulk limit, with the residual term
+#                      identically zero.
+#
+# EOS_route      only for EOS = 0; refused otherwise, because a bulk-only fit
+#                has no route and "none" is not an added EOS at all.
+#                  0 = energy route (the default when omitted)
+#                  1 = compressibility route -- integrated from the model's OWN
+#                      kernel via d2 beta f/drho_i drho_j = -chat(0)
+#                [changed] this used to be EOS = 3.  One field was answering
+#                three questions at once -- is there an EOS, of what kind, by
+#                which route -- and EOS = 3 is now refused with the migration
+#                named in the message.
+#
+# What the two EOS = 0 routes are, since the choice is real:
+#   energy route          FMSA's own f_incore + f_outcore, from the Laplace
+#                         propagators G0red / G1L_shift and the contact values
+#                         g0(R) / g1(R).
+#   compressibility route integrated from the model's OWN kernel along the ray
+#                         rho(lambda) = lambda rho.  It touches NONE of those
+#                         four Laplace quantities -- all it needs is the kernel,
+#                         which DCF_model already supplies.
+#   Same model AND same potential; the gap between them is a property of the
+#   closure, not an error in either.  Measured: -12.9% (one component) and
+#   -16.8% (two) in beta f_tail, consistent with the +12% to +69% this project
+#   has measured for f'' against -chat(0).  Neither is "the" answer -- running
+#   both is how you see how much of a result is the closure rather than physics.
+#
+# And what EOS = 1 is today: MBWR, the Lennard-Jones equation of state of
+# Johnson, Zollweg & Gubbins (1993), 32 constants.  The prototype declared this
+# intent and never implemented it; here it is implemented.  Being a FIT is part
+# of what it is -- fitted over T* in [0.7, 6] and rho* up to ~1.25, and outside
+# that it is a 32-parameter extrapolation, which the engine reports rather than
+# passes off as a prediction.
+#
+# DCF_model      where the KERNEL comes from.  0 = mean field (c = -beta u),
+#                1 = FMSA's c^(1) at the bulk reference, 2 = the same with the
+#                reference density localised.
+#
+# Weight_shape    the weight that averages the density entering the tail --
+#                 the third axis.  0 = the potential itself (the full non-local
+#                 convolution), 1 = delta (purely local), 2 = the sphere, whose
+#                 radius is Weight_radius x d_j (1.0 by default).
+#                 (This field was `Tail_average` and 2 was its value 2; the old
+#                  value 3 is now Weight_shape 2 with Weight_radius 1.0.)
+#
+#                 The value means the SAME thing in every cell.  What differs
+#                 is which of the three a cell can honour:
+#                   0  only for EOS = 2, DCF_model = 0, where it IS the mean
+#                      field.  That weight is indexed by the PAIR (i,j), so it
+#                      never yields one weighted density per species, and every
+#                      other rung needs exactly that.
+#                   1  the (2,0) cell, and also kWdaKernel / kWdaResidual /
+#                      kRdaResidual -- the three rungs that share one weighting
+#                      step (Functional::smooth).
+#                   2  the same four places; for the latter three it is what
+#                      they have always used.
+#                 kRda takes no value at all: it expands about the BULK
+#                 reference, so there is no weighted density to weight.
+#
+#                 OMIT the line to take each cell's current default -- distinct
+#                 from writing 0. The sphere default is 1.0 d; archived 0.5 d
+#                 runs need an explicit Weight_radius 0.5.
+#
+#                 [changed] Writing 0 outside the (2,0) cell used to be the
+#                 only accepted value there, and silently supplied the SPHERE.
+#                 It is now refused, because under one consistent reading it
+#                 asks for a weight those rungs cannot carry. Write 2 for the
+#                 current sphere default, or also write Weight_radius 0.5 for
+#                 the older sphere radius.
+#
+# EOS and DCF_model are INDEPENDENT -- one says where the free energy comes
+# from, the other where the kernel does:
+#
+#                       DCF_model = 0       1              2
+#                       (mean field)   (FMSA c1)   (FMSA c1, local)
+#   EOS = 2 (none)         see below      kRda        kWdaKernel
+#   EOS = 1 (bulk-only)    kWdaResidual      --           --
+#   EOS = 0 (the model's)  kWdaResidual   kRdaResidual  kWdaKernelResidual
+#
+# EOS_route does not change which cell you are in -- both routes read the same
+# model -- so the EOS = 0 row covers all four of its combinations.
+#
+# The DCF_model = 2 column with an FMSA equation of state used to be empty and
+# is not any more: same model, same potential, so it was always well posed --
+# what it needed was a baseline following the localised kernel's own blend
+# rather than a second source.  The cells that remain empty are all empty for
+# ONE reason.  A BulkModel carries beta_u_tail, rda_kernel AND beta_f_tail
+# together, so EOS and DCF_model do not select two independent SOURCES -- they
+# select which parts of ONE mounted model get used.  MBWR rides the engine's LJ
+# fluid and FMSA's c^(1) rides the FMSA adapter; no single model has both.  So
+# the whole EOS = 1 row past DCF_model = 0 would mean taking the free energy
+# from one model and the kernel from another, which nothing here does.
+#
+# Worth knowing because it used to be SILENT: a file asking for EOS = 1 with an
+# FMSA kernel got FMSA's free energy while the run printed "EOS = 1 (MBWR)".
+# It is now an error naming both halves.  Mixing bulk methods is a PLANNED
+# feature (roadmap item 9), and the open question there is not how to dispatch
+# it but when it is meaningful at all -- every reachable cell today uses one
+# potential throughout, and a composite model breaks that by construction.
+#
+# The (2, 0) cell is
+# THREEFOLD degenerate -- kMeanField, kLocalDensity and kWdaFreeEnergy share
+# both a kernel and a free energy -- and Weight_shape is what separates them:
+#
+#   Weight_shape = 0  kMeanField      2 = kWdaFreeEnergy   1 = kLocalDensity
+#
+# Weight_shape names the WEIGHT wherever a weight exists -- see above; what
+# differs between cells is only which of the three that cell can honour.
+#
+# Weight_shape = 1 is a legitimate selection with a KNOWN outcome rather than a
+# good one: a purely local tail is not damped at large k, so its uniform bulk
+# is a saddle at typical state points and the solve is expected to fail.  That
+# failure is the result -- it is what makes the rung a null test.
+#
+EOS  DCF_model [EOS_route] [Bulk_model]
+2            0
+Weight_shape
+ 0
+Mass(g/mol) Ds_Knudsen(m^2/s) MFV_parameter
+2.024              2E-8            0.712
+
+# ══ the cutoff block  ══════════════════════════════════════════
+# Cutoff is the FRAMEWORK-fluid range; 0 switches it off (see the header).
+Cutoff N3_cutoff
+0.0 0.99
+# ══ optional cutoffs ══════════════════════════════════════════
+# Delete these two lines and the file behaves exactly as the prototype's.
+# Recognised by its field count: 3 here, against 1 for the Kind_of_atoms line
+# that follows when it is absent.
+Fluid_fluid_cutoff(A)  Vext_exclusion(betaV)  Framework_tolerance(betaV)
+12.916                 50.0                   1e-2
+
+# 1 keeps the external field on disk and reuses it: the first run writes
+# <input>.<nx>x<ny>x<nz>.vext, later runs load it instead of re-summing 424
+# atoms over every cell (1.60 s at 52^3).  A file that does not belong to this
+# grid AND this framework is REFUSED, not silently recomputed -- see
+# include/cdft/vext_file.hpp.  --vext PATH does the same from the command line.
+Read_Vext  
+0
+
+# ══ the framework ════════════════════════════════════════════════════════
+# The `diameter(A)` column is an LJ SIGMA, not a diameter: it is mixed
+# arithmetically against the gas sigma.  Reading it as a diameter would halve
+# every framework atom.
+Kind_of_atoms
+4
+TypeID diameter(A) Epsilon(K)
+1	2.462	62.4	# Zn (UFF Zn3+2); 32 atoms per cell
+2	3.118	30.19	# O  (UFF O_3); 104 atoms per cell
+3	3.431	52.84	# C  (UFF C_R); 192 atoms per cell
+4	2.571	22.14	# H  (UFF H_); 96 atoms per cell
+Number_of_atoms Mass_MOF(g/mol)  Mass_Gas(g/mol)
+424               6159.246400   2.024
+ID TypeID x y z
+1	1	7.57911	5.33689	5.33689	# Zn
+2	2	6.458	6.458	6.458	# O
+3	2	7.28204	5.63396	3.46149	# O
+4	3	6.458	6.458	2.8751	# C
+5	3	6.458	6.458	1.38976	# C
+6	3	7.30787	5.60813	0.69488	# C
+7	4	7.87618	5.03982	1.15727	# H
+8	1	18.25289	20.49511	5.33689	# Zn
+9	2	19.374	19.374	6.458	# O
+10	2	18.54996	20.19804	3.46149	# O
+11	3	19.374	19.374	2.8751	# C
+12	3	19.374	19.374	1.38976	# C
+13	3	18.52413	20.22387	0.69488	# C
+14	4	17.95582	20.79218	1.15727	# H
+15	1	18.25289	5.33689	20.49511	# Zn
+16	2	19.374	6.458	19.374	# O
+17	2	18.54996	5.63396	22.37051	# O
+18	3	19.374	6.458	22.9569	# C
+19	3	19.374	6.458	24.44224	# C
+20	3	18.52413	5.60813	25.13712	# C
+21	4	17.95582	5.03982	24.67473	# H
+22	1	7.57911	20.49511	20.49511	# Zn
+23	2	6.458	19.374	19.374	# O
+24	2	7.28204	20.19804	22.37051	# O
+25	3	6.458	19.374	22.9569	# C
+26	3	6.458	19.374	24.44224	# C
+27	3	7.30787	20.22387	25.13712	# C
+28	4	7.87618	20.79218	24.67473	# H
+29	1	5.33689	7.57911	5.33689	# Zn
+30	2	3.46149	7.28204	5.63396	# O
+31	3	2.8751	6.458	6.458	# C
+32	3	1.38976	6.458	6.458	# C
+33	3	0.69488	7.30787	5.60813	# C
+34	4	1.15727	7.87618	5.03982	# H
+35	1	5.33689	18.25289	20.49511	# Zn
+36	2	3.46149	18.54996	20.19804	# O
+37	3	2.8751	19.374	19.374	# C
+38	3	1.38976	19.374	19.374	# C
+39	3	0.69488	18.52413	20.22387	# C
+40	4	1.15727	17.95582	20.79218	# H
+41	1	20.49511	18.25289	5.33689	# Zn
+42	2	22.37051	18.54996	5.63396	# O
+43	3	22.9569	19.374	6.458	# C
+44	3	24.44224	19.374	6.458	# C
+45	3	25.13712	18.52413	5.60813	# C
+46	4	24.67473	17.95582	5.03982	# H
+47	1	20.49511	7.57911	20.49511	# Zn
+48	2	22.37051	7.28204	20.19804	# O
+49	3	22.9569	6.458	19.374	# C
+50	3	24.44224	6.458	19.374	# C
+51	3	25.13712	7.30787	20.22387	# C
+52	4	24.67473	7.87618	20.79218	# H
+53	1	5.33689	5.33689	7.57911	# Zn
+54	2	5.63396	3.46149	7.28204	# O
+55	3	6.458	2.8751	6.458	# C
+56	3	6.458	1.38976	6.458	# C
+57	3	5.60813	0.69488	7.30787	# C
+58	4	5.03982	1.15727	7.87618	# H
+59	1	20.49511	5.33689	18.25289	# Zn
+60	2	20.19804	3.46149	18.54996	# O
+61	3	19.374	2.8751	19.374	# C
+62	3	19.374	1.38976	19.374	# C
+63	3	20.22387	0.69488	18.52413	# C
+64	4	20.79218	1.15727	17.95582	# H
+65	1	5.33689	20.49511	18.25289	# Zn
+66	2	5.63396	22.37051	18.54996	# O
+67	3	6.458	22.9569	19.374	# C
+68	3	6.458	24.44224	19.374	# C
+69	3	5.60813	25.13712	18.52413	# C
+70	4	5.03982	24.67473	17.95582	# H
+71	1	20.49511	20.49511	7.57911	# Zn
+72	2	20.19804	22.37051	7.28204	# O
+73	3	19.374	22.9569	6.458	# C
+74	3	19.374	24.44224	6.458	# C
+75	3	20.22387	25.13712	7.30787	# C
+76	4	20.79218	24.67473	7.87618	# H
+77	1	5.33689	7.57911	20.49511	# Zn
+78	2	6.458	6.458	19.374	# O
+79	2	5.63396	7.28204	22.37051	# O
+80	3	6.458	6.458	22.9569	# C
+81	3	6.458	6.458	24.44224	# C
+82	3	5.60813	7.30787	25.13712	# C
+83	4	5.03982	7.87618	24.67473	# H
+84	1	20.49511	18.25289	20.49511	# Zn
+85	2	19.374	19.374	19.374	# O
+86	2	20.19804	18.54996	22.37051	# O
+87	3	19.374	19.374	22.9569	# C
+88	3	19.374	19.374	24.44224	# C
+89	3	20.22387	18.52413	25.13712	# C
+90	4	20.79218	17.95582	24.67473	# H
+91	1	5.33689	18.25289	5.33689	# Zn
+92	2	6.458	19.374	6.458	# O
+93	2	5.63396	18.54996	3.46149	# O
+94	3	6.458	19.374	2.8751	# C
+95	3	6.458	19.374	1.38976	# C
+96	3	5.60813	18.52413	0.69488	# C
+97	4	5.03982	17.95582	1.15727	# H
+98	1	20.49511	7.57911	5.33689	# Zn
+99	2	19.374	6.458	6.458	# O
+100	2	20.19804	7.28204	3.46149	# O
+101	3	19.374	6.458	2.8751	# C
+102	3	19.374	6.458	1.38976	# C
+103	3	20.22387	7.30787	0.69488	# C
+104	4	20.79218	7.87618	1.15727	# H
+105	1	7.57911	5.33689	20.49511	# Zn
+106	2	7.28204	3.46149	20.19804	# O
+107	3	6.458	2.8751	19.374	# C
+108	3	6.458	1.38976	19.374	# C
+109	3	7.30787	0.69488	20.22387	# C
+110	4	7.87618	1.15727	20.79218	# H
+111	1	18.25289	5.33689	5.33689	# Zn
+112	2	18.54996	3.46149	5.63396	# O
+113	3	19.374	2.8751	6.458	# C
+114	3	19.374	1.38976	6.458	# C
+115	3	18.52413	0.69488	5.60813	# C
+116	4	17.95582	1.15727	5.03982	# H
+117	1	18.25289	20.49511	20.49511	# Zn
+118	2	18.54996	22.37051	20.19804	# O
+119	3	19.374	22.9569	19.374	# C
+120	3	19.374	24.44224	19.374	# C
+121	3	18.52413	25.13712	20.22387	# C
+122	4	17.95582	24.67473	20.79218	# H
+123	1	7.57911	20.49511	5.33689	# Zn
+124	2	7.28204	22.37051	5.63396	# O
+125	3	6.458	22.9569	6.458	# C
+126	3	6.458	24.44224	6.458	# C
+127	3	7.30787	25.13712	5.60813	# C
+128	4	7.87618	24.67473	5.03982	# H
+129	1	5.33689	5.33689	18.25289	# Zn
+130	2	3.46149	5.63396	18.54996	# O
+131	3	2.8751	6.458	19.374	# C
+132	3	1.38976	6.458	19.374	# C
+133	3	0.69488	5.60813	18.52413	# C
+134	4	1.15727	5.03982	17.95582	# H
+135	1	5.33689	20.49511	7.57911	# Zn
+136	2	3.46149	20.19804	7.28204	# O
+137	3	2.8751	19.374	6.458	# C
+138	3	1.38976	19.374	6.458	# C
+139	3	0.69488	20.22387	7.30787	# C
+140	4	1.15727	20.79218	7.87618	# H
+141	1	20.49511	5.33689	7.57911	# Zn
+142	2	22.37051	5.63396	7.28204	# O
+143	3	22.9569	6.458	6.458	# C
+144	3	24.44224	6.458	6.458	# C
+145	3	25.13712	5.60813	7.30787	# C
+146	4	24.67473	5.03982	7.87618	# H
+147	1	20.49511	20.49511	18.25289	# Zn
+148	2	22.37051	20.19804	18.54996	# O
+149	3	22.9569	19.374	19.374	# C
+150	3	24.44224	19.374	19.374	# C
+151	3	25.13712	20.22387	18.52413	# C
+152	4	24.67473	20.79218	17.95582	# H
+153	2	18.54996	20.19804	22.37051	# O
+154	3	18.52413	20.22387	25.13712	# C
+155	4	17.95582	20.79218	24.67473	# H
+156	2	7.28204	5.63396	22.37051	# O
+157	3	7.30787	5.60813	25.13712	# C
+158	4	7.87618	5.03982	24.67473	# H
+159	2	7.28204	20.19804	3.46149	# O
+160	3	7.30787	20.22387	0.69488	# C
+161	4	7.87618	20.79218	1.15727	# H
+162	2	18.54996	5.63396	3.46149	# O
+163	3	18.52413	5.60813	0.69488	# C
+164	4	17.95582	5.03982	1.15727	# H
+165	2	22.37051	18.54996	20.19804	# O
+166	3	25.13712	18.52413	20.22387	# C
+167	4	24.67473	17.95582	20.79218	# H
+168	2	22.37051	7.28204	5.63396	# O
+169	3	25.13712	7.30787	5.60813	# C
+170	4	24.67473	7.87618	5.03982	# H
+171	2	3.46149	7.28204	20.19804	# O
+172	3	0.69488	7.30787	20.22387	# C
+173	4	1.15727	7.87618	20.79218	# H
+174	2	3.46149	18.54996	5.63396	# O
+175	3	0.69488	18.52413	5.60813	# C
+176	4	1.15727	17.95582	5.03982	# H
+177	2	20.19804	22.37051	18.54996	# O
+178	3	20.22387	25.13712	18.52413	# C
+179	4	20.79218	24.67473	17.95582	# H
+180	2	5.63396	22.37051	7.28204	# O
+181	3	5.60813	25.13712	7.30787	# C
+182	4	5.03982	24.67473	7.87618	# H
+183	2	20.19804	3.46149	7.28204	# O
+184	3	20.22387	0.69488	7.30787	# C
+185	4	20.79218	1.15727	7.87618	# H
+186	2	5.63396	3.46149	18.54996	# O
+187	3	5.60813	0.69488	18.52413	# C
+188	4	5.03982	1.15727	17.95582	# H
+189	2	20.19804	18.54996	3.46149	# O
+190	3	20.22387	18.52413	0.69488	# C
+191	4	20.79218	17.95582	1.15727	# H
+192	2	5.63396	7.28204	3.46149	# O
+193	3	5.60813	7.30787	0.69488	# C
+194	4	5.03982	7.87618	1.15727	# H
+195	2	20.19804	7.28204	22.37051	# O
+196	3	20.22387	7.30787	25.13712	# C
+197	4	20.79218	7.87618	24.67473	# H
+198	2	5.63396	18.54996	22.37051	# O
+199	3	5.60813	18.52413	25.13712	# C
+200	4	5.03982	17.95582	24.67473	# H
+201	2	18.54996	22.37051	5.63396	# O
+202	3	18.52413	25.13712	5.60813	# C
+203	4	17.95582	24.67473	5.03982	# H
+204	2	7.28204	22.37051	20.19804	# O
+205	3	7.30787	25.13712	20.22387	# C
+206	4	7.87618	24.67473	20.79218	# H
+207	2	7.28204	3.46149	5.63396	# O
+208	3	7.30787	0.69488	5.60813	# C
+209	4	7.87618	1.15727	5.03982	# H
+210	2	18.54996	3.46149	20.19804	# O
+211	3	18.52413	0.69488	20.22387	# C
+212	4	17.95582	1.15727	20.79218	# H
+213	2	22.37051	20.19804	7.28204	# O
+214	3	25.13712	20.22387	7.30787	# C
+215	4	24.67473	20.79218	7.87618	# H
+216	2	22.37051	5.63396	18.54996	# O
+217	3	25.13712	5.60813	18.52413	# C
+218	4	24.67473	5.03982	17.95582	# H
+219	2	3.46149	20.19804	18.54996	# O
+220	3	0.69488	20.22387	18.52413	# C
+221	4	1.15727	20.79218	17.95582	# H
+222	2	3.46149	5.63396	7.28204	# O
+223	3	0.69488	5.60813	7.30787	# C
+224	4	1.15727	5.03982	7.87618	# H
+225	1	7.57911	18.25289	18.25289	# Zn
+226	2	7.28204	18.54996	16.37749	# O
+227	3	6.458	19.374	15.7911	# C
+228	3	6.458	19.374	14.30576	# C
+229	3	7.30787	18.52413	13.61088	# C
+230	4	7.87618	17.95582	14.07327	# H
+231	1	18.25289	7.57911	18.25289	# Zn
+232	2	18.54996	7.28204	16.37749	# O
+233	3	19.374	6.458	15.7911	# C
+234	3	19.374	6.458	14.30576	# C
+235	3	18.52413	7.30787	13.61088	# C
+236	4	17.95582	7.87618	14.07327	# H
+237	1	18.25289	18.25289	7.57911	# Zn
+238	2	18.54996	18.54996	9.45451	# O
+239	3	19.374	19.374	10.0409	# C
+240	3	19.374	19.374	11.52624	# C
+241	3	18.52413	18.52413	12.22112	# C
+242	4	17.95582	17.95582	11.75873	# H
+243	1	7.57911	7.57911	7.57911	# Zn
+244	2	7.28204	7.28204	9.45451	# O
+245	3	6.458	6.458	10.0409	# C
+246	3	6.458	6.458	11.52624	# C
+247	3	7.30787	7.30787	12.22112	# C
+248	4	7.87618	7.87618	11.75873	# H
+249	2	5.63396	16.37749	20.19804	# O
+250	3	6.458	15.7911	19.374	# C
+251	3	6.458	14.30576	19.374	# C
+252	3	5.60813	13.61088	20.22387	# C
+253	4	5.03982	14.07327	20.79218	# H
+254	2	20.19804	16.37749	5.63396	# O
+255	3	19.374	15.7911	6.458	# C
+256	3	19.374	14.30576	6.458	# C
+257	3	20.22387	13.61088	5.60813	# C
+258	4	20.79218	14.07327	5.03982	# H
+259	2	5.63396	9.45451	5.63396	# O
+260	3	6.458	10.0409	6.458	# C
+261	3	6.458	11.52624	6.458	# C
+262	3	5.60813	12.22112	5.60813	# C
+263	4	5.03982	11.75873	5.03982	# H
+264	2	20.19804	9.45451	20.19804	# O
+265	3	19.374	10.0409	19.374	# C
+266	3	19.374	11.52624	19.374	# C
+267	3	20.22387	12.22112	20.22387	# C
+268	4	20.79218	11.75873	20.79218	# H
+269	2	5.63396	20.19804	9.45451	# O
+270	3	6.458	19.374	10.0409	# C
+271	3	6.458	19.374	11.52624	# C
+272	3	5.60813	20.22387	12.22112	# C
+273	4	5.03982	20.79218	11.75873	# H
+274	2	20.19804	5.63396	9.45451	# O
+275	3	19.374	6.458	10.0409	# C
+276	3	19.374	6.458	11.52624	# C
+277	3	20.22387	5.60813	12.22112	# C
+278	4	20.79218	5.03982	11.75873	# H
+279	2	5.63396	5.63396	16.37749	# O
+280	3	6.458	6.458	15.7911	# C
+281	3	6.458	6.458	14.30576	# C
+282	3	5.60813	5.60813	13.61088	# C
+283	4	5.03982	5.03982	14.07327	# H
+284	2	20.19804	20.19804	16.37749	# O
+285	3	19.374	19.374	15.7911	# C
+286	3	19.374	19.374	14.30576	# C
+287	3	20.22387	20.22387	13.61088	# C
+288	4	20.79218	20.79218	14.07327	# H
+289	1	7.57911	18.25289	7.57911	# Zn
+290	2	7.28204	16.37749	7.28204	# O
+291	3	6.458	15.7911	6.458	# C
+292	3	6.458	14.30576	6.458	# C
+293	3	7.30787	13.61088	7.30787	# C
+294	4	7.87618	14.07327	7.87618	# H
+295	1	18.25289	18.25289	18.25289	# Zn
+296	2	18.54996	16.37749	18.54996	# O
+297	3	19.374	15.7911	19.374	# C
+298	3	19.374	14.30576	19.374	# C
+299	3	18.52413	13.61088	18.52413	# C
+300	4	17.95582	14.07327	17.95582	# H
+301	1	18.25289	7.57911	7.57911	# Zn
+302	2	18.54996	9.45451	7.28204	# O
+303	3	19.374	10.0409	6.458	# C
+304	3	19.374	11.52624	6.458	# C
+305	3	18.52413	12.22112	7.30787	# C
+306	4	17.95582	11.75873	7.87618	# H
+307	1	7.57911	7.57911	18.25289	# Zn
+308	2	7.28204	9.45451	18.54996	# O
+309	3	6.458	10.0409	19.374	# C
+310	3	6.458	11.52624	19.374	# C
+311	3	7.30787	12.22112	18.52413	# C
+312	4	7.87618	11.75873	17.95582	# H
+313	2	18.54996	7.28204	9.45451	# O
+314	3	18.52413	7.30787	12.22112	# C
+315	4	17.95582	7.87618	11.75873	# H
+316	2	7.28204	18.54996	9.45451	# O
+317	3	7.30787	18.52413	12.22112	# C
+318	4	7.87618	17.95582	11.75873	# H
+319	2	7.28204	7.28204	16.37749	# O
+320	3	7.30787	7.30787	13.61088	# C
+321	4	7.87618	7.87618	14.07327	# H
+322	2	18.54996	18.54996	16.37749	# O
+323	3	18.52413	18.52413	13.61088	# C
+324	4	17.95582	17.95582	14.07327	# H
+325	2	20.19804	9.45451	5.63396	# O
+326	3	20.22387	12.22112	5.60813	# C
+327	4	20.79218	11.75873	5.03982	# H
+328	2	5.63396	9.45451	20.19804	# O
+329	3	5.60813	12.22112	20.22387	# C
+330	4	5.03982	11.75873	20.79218	# H
+331	2	20.19804	16.37749	20.19804	# O
+332	3	20.22387	13.61088	20.22387	# C
+333	4	20.79218	14.07327	20.79218	# H
+334	2	5.63396	16.37749	5.63396	# O
+335	3	5.60813	13.61088	5.60813	# C
+336	4	5.03982	14.07327	5.03982	# H
+337	2	20.19804	5.63396	16.37749	# O
+338	3	20.22387	5.60813	13.61088	# C
+339	4	20.79218	5.03982	14.07327	# H
+340	2	5.63396	20.19804	16.37749	# O
+341	3	5.60813	20.22387	13.61088	# C
+342	4	5.03982	20.79218	14.07327	# H
+343	2	20.19804	20.19804	9.45451	# O
+344	3	20.22387	20.22387	12.22112	# C
+345	4	20.79218	20.79218	11.75873	# H
+346	2	5.63396	5.63396	9.45451	# O
+347	3	5.60813	5.60813	12.22112	# C
+348	4	5.03982	5.03982	11.75873	# H
+349	2	18.54996	9.45451	18.54996	# O
+350	3	18.52413	12.22112	18.52413	# C
+351	4	17.95582	11.75873	17.95582	# H
+352	2	7.28204	9.45451	7.28204	# O
+353	3	7.30787	12.22112	7.30787	# C
+354	4	7.87618	11.75873	7.87618	# H
+355	2	7.28204	16.37749	18.54996	# O
+356	3	7.30787	13.61088	18.52413	# C
+357	4	7.87618	14.07327	17.95582	# H
+358	2	18.54996	16.37749	7.28204	# O
+359	3	18.52413	13.61088	7.30787	# C
+360	4	17.95582	14.07327	7.87618	# H
+361	2	16.37749	7.28204	18.54996	# O
+362	3	15.7911	6.458	19.374	# C
+363	3	14.30576	6.458	19.374	# C
+364	3	13.61088	7.30787	18.52413	# C
+365	4	14.07327	7.87618	17.95582	# H
+366	2	16.37749	18.54996	7.28204	# O
+367	3	15.7911	19.374	6.458	# C
+368	3	14.30576	19.374	6.458	# C
+369	3	13.61088	18.52413	7.30787	# C
+370	4	14.07327	17.95582	7.87618	# H
+371	2	9.45451	18.54996	18.54996	# O
+372	3	10.0409	19.374	19.374	# C
+373	3	11.52624	19.374	19.374	# C
+374	3	12.22112	18.52413	18.52413	# C
+375	4	11.75873	17.95582	17.95582	# H
+376	2	9.45451	7.28204	7.28204	# O
+377	3	10.0409	6.458	6.458	# C
+378	3	11.52624	6.458	6.458	# C
+379	3	12.22112	7.30787	7.30787	# C
+380	4	11.75873	7.87618	7.87618	# H
+381	2	16.37749	5.63396	5.63396	# O
+382	3	15.7911	6.458	6.458	# C
+383	3	14.30576	6.458	6.458	# C
+384	3	13.61088	5.60813	5.60813	# C
+385	4	14.07327	5.03982	5.03982	# H
+386	2	16.37749	20.19804	20.19804	# O
+387	3	15.7911	19.374	19.374	# C
+388	3	14.30576	19.374	19.374	# C
+389	3	13.61088	20.22387	20.22387	# C
+390	4	14.07327	20.79218	20.79218	# H
+391	2	9.45451	5.63396	20.19804	# O
+392	3	10.0409	6.458	19.374	# C
+393	3	11.52624	6.458	19.374	# C
+394	3	12.22112	5.60813	20.22387	# C
+395	4	11.75873	5.03982	20.79218	# H
+396	2	9.45451	20.19804	5.63396	# O
+397	3	10.0409	19.374	6.458	# C
+398	3	11.52624	19.374	6.458	# C
+399	3	12.22112	20.22387	5.60813	# C
+400	4	11.75873	20.79218	5.03982	# H
+401	2	9.45451	18.54996	7.28204	# O
+402	3	12.22112	18.52413	7.30787	# C
+403	4	11.75873	17.95582	7.87618	# H
+404	2	9.45451	7.28204	18.54996	# O
+405	3	12.22112	7.30787	18.52413	# C
+406	4	11.75873	7.87618	17.95582	# H
+407	2	16.37749	7.28204	7.28204	# O
+408	3	13.61088	7.30787	7.30787	# C
+409	4	14.07327	7.87618	7.87618	# H
+410	2	16.37749	18.54996	18.54996	# O
+411	3	13.61088	18.52413	18.52413	# C
+412	4	14.07327	17.95582	17.95582	# H
+413	2	9.45451	20.19804	20.19804	# O
+414	3	12.22112	20.22387	20.22387	# C
+415	4	11.75873	20.79218	20.79218	# H
+416	2	9.45451	5.63396	5.63396	# O
+417	3	12.22112	5.60813	5.60813	# C
+418	4	11.75873	5.03982	5.03982	# H
+419	2	16.37749	20.19804	5.63396	# O
+420	3	13.61088	20.22387	5.60813	# C
+421	4	14.07327	20.79218	5.03982	# H
+422	2	16.37749	5.63396	20.19804	# O
+423	3	13.61088	5.60813	20.22387	# C
+424	4	14.07327	5.03982	20.79218	# H

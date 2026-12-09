@@ -1,0 +1,308 @@
+# ─────────────────────────────────────────────────────────────────────────
+# cDFT_engine sample input -- IRMOF-1 (MOF-5) with CH4 + CO2 at 400 K
+#
+# Regenerated from old/MOF_ads_cDFT_old/input.dat.  The 424 atomic POSITIONS
+# are copied verbatim; what changed:
+#
+#   * the type table is 4 records, not 424.  The original declared one type per
+#     atom, all 424 of them, carrying only 4 distinct (sigma, epsilon) pairs;
+#     the atom list now references those 4 by TypeID.
+#   * the atom block carries an explicit serial: ID TypeID x y z, five columns
+#     where the original had four.  The original's single `ID` column was the
+#     TYPE reference despite its name; naming both removes the trap.  The serial
+#     is redundant, which is what makes it useful -- a duplicated line among 424
+#     is the realistic hand-editing mistake and nothing else in the format would
+#     notice.  The 4-column form is still read.
+#   * the four cutoffs are separated (see below), and the prototype's combined
+#     control line (Read_Vext EOS Cutoff Diff_EOS N3_cutoff) is split so each
+#     field sits with what it belongs to.  Both layouts are read.
+#   * comments.
+#
+# ELEMENTS.  Not guessed -- confirmed two independent ways.  The (sigma,
+# epsilon) pairs are exactly the UFF parameters of Zn3+2 / O_3 / C_R / H_, and
+# the atom counts they are used by, 32 / 104 / 192 / 96, are exactly IRMOF-1's
+# stoichiometry: Zn4O(BDC)3 with Z = 8 gives 32 Zn, 8 mu4-O + 96 carboxylate O,
+# 192 C and 96 H.
+#
+# LAYOUT.  The file has two halves.  Everything down to the cutoff block
+# describes the FLUID and the run; everything after it describes the FRAMEWORK.
+# The cutoff block sits on that seam rather than at the end of the file for a
+# practical reason: it is the part you actually edit, and after it come 428
+# lines of framework.
+#
+# COMMENTS.  Everything from '#' to end of line is dropped, so whole-line and
+# TRAILING comments both work.  A line is data if what remains is non-empty and
+# entirely numeric -- which is also how the format's own text headers are
+# recognised, and why they need no marker.
+#
+# THE FOUR CUTOFFS, which the original format ran together under one name:
+#
+#   Cutoff                  framework-fluid range, in A.  Used by the atom-sum
+#                           external potential.  0 = NO CUTOFF: the range is
+#                           then derived from Framework_tolerance and the mean
+#                           field beyond it is added back analytically.
+#   Fluid_fluid_cutoff      the fluid's OWN attractive tail range, in A.  A
+#                           different interaction entirely; it enters the tail
+#                           convolution, not the external field.  0 = let the
+#                           application choose (it uses half the box).
+#   Vext_exclusion          not a length: the value of beta*V above which a cell
+#                           is dropped from the variable set, because
+#                           exp(-beta V) has underflowed to zero.  200 is the
+#                           engine default; 50 gives a bit-identical answer on
+#                           this system in a quarter of the Newton iterations.
+#   N3_cutoff               the prototype's packing-fraction guard.  Read and
+#                           IGNORED -- this engine has representability checks.
+#
+# WHY Cutoff = 0 HERE.  The original file used 12.9 A, which is exactly L/2 --
+# the most a minimum-image code can use.  Measured on this system, that puts
+# the Henry constant 11.8% below converged and the excess uptake ~21% low.
+# Set it back to 12.9 to reproduce the prototype exactly (bit for bit).
+# ─────────────────────────────────────────────────────────────────────────
+
+# ══ box and grid ═════════════════════════════════════════════════════════
+Nmaxx Nmaxy Nmaxz
+1000 1000 1000
+Lxa Lyb Lzc dL
+30.000 30.000 30.000 0.25
+Alpha Beta Gamma
+90.00   90.00   90.00
+
+# ══ the fluid ════════════════════════════════════════════════════════════
+# Only the temperature is used; Kapa, Delta_Max and Torr belong to the
+# prototype's own solver and transport model.
+Temperature(K) Kapa Delta_Max Torr
+313.15    0.950000    2.000000    0.100000
+Kind_of_gas
+1
+Name Epsilon(K) Sigma(A) Bulk_Density(molec/A^3)
+0 236.1 3.75 0.00966298409404105   #  CO2-like, single site, eta_b 0.24
+# Gas-gas pair overrides; 0 of them here.  These do NOT enter the framework
+# potential -- that mixes framework against gas -- they belong to the BulkModel.
+#
+# A line may be written with 3 fields (Id1 Id2 Epsilon) or 4 (... Sigma), and
+# the two columns are not equally overridable:
+#
+#   Epsilon  is a free per-pair number.  In FMSA it enters only as the tail
+#            amplitude, k_bare(i,j) = k_amp * eps_mix(i,j) * radii(i,j).
+#   Sigma    is NOT.  FMSA's analytic solution is built on ADDITIVE hard cores,
+#            radii(i,j) = (sigma_i + sigma_j)/2, and the Baxter factorisation,
+#            the Wiener-Hopf step and the closed-form propagators all assume it.
+#            A non-additive core is a different problem, not a different
+#            parameter.  So the column may be left off, and if present it must
+#            equal the additive mean -- a file asking for anything else is
+#            refused rather than quietly solved with the additive value.
+Special_case
+0
+Id1 Id2 Epsilon(K) [Sigma(A)]
+# ── the control block is read BY NAME ───────────────────────────────────
+# The header line below is not decoration: the reader matches on it.  So a
+# field is OMITTED by leaving it out of the header -- there is no placeholder
+# to write -- and a name the engine does not know is an error rather than a
+# value landing in the wrong slot.  Order does not matter.
+#
+# Known fields:  EOS  EOS_route  HS_functional  HS_form  DCF_model  Tail_average
+# Required:      EOS  HS_functional  HS_form  DCF_model
+# Optional:      EOS_route (only when EOS = 0), Tail_average
+#
+# A file with no header at all still reads: the old positional 4-field layout
+# and the prototype's 5-field one are both still accepted.
+#
+# ══ the hard-sphere side ═══════════════════════════════════════════════
+# Nothing below this line is about the tail.  FMT weights are analytic and
+# already non-local, so the core never needs a density approximation -- the
+# hard-sphere side and the tail ladder are genuinely separate subjects, and
+# now that the control block is read by name they no longer have to share a
+# line either.
+#
+# HS_functional  hard-sphere FMT functional.  0 = White-Bear I, 1 = White-Bear
+#                II, 2 = Rosenfeld. 
+# HS_form        how that functional is WRITTEN, as opposed to which it is.
+#                  0 = standard, with vector weighted densities
+#                  1 = scalar, with the vector densities eliminated.  WHICH
+#                      scalar form follows from HS_functional, because they are
+#                      different constructions:
+#                        Rosenfeld -> Kierlik-Rosinberg, an exact rewrite in
+#                          four scalar weights (it satisfies the closure
+#                          condition phi = A'/24pi);
+#                        White Bear I/II -> the extended form, since both
+#                          violate that condition: the vector sector goes into
+#                          two Laplacian terms (three extra scalar densities,
+#                          a count independent of the number of species).
+#                      Both are implemented and checked against the vector path
+#                      to round-off.  They cost RESOLUTION: the scalar weights
+#                      are more singular in real space and so do not decay in
+#                      Fourier.  Measured for KR, |grad| against the vector
+#                      path: 3.5e-08 at R/dz = 0.64, 1.0e-15 by R/dz = 1.3.
+
+# At this state point (eta ~ 9e-06) all three HS functionals agree to 2e-15,
+# because they differ at O(eta^2).  They are 7.9% apart at eta = 0.455.
+HS_functional  HS_form
+1              0
+
+# ══ the tail side ══
+# Bulk_model names WHICH model is mounted (0 = the engine's own LJ/MSA fluid,
+# 1 = FMSA) instead of leaving it to be inferred from EOS and DCF_model.  Left
+# out -- as here -- it is inferred exactly as it always was.  Write it when you
+# want FMSA's model with a MEAN-FIELD kernel: that is the mean field of the 2YK
+# fit rather than of the true LJ, the two differ by 14-17% in the second
+# moment, and the inference cannot express it.═════════════════════════════════════════════
+# EOS            what KIND of equation of state supplies the bulk free energy.
+#                This is the axis that decides which cells of the table below
+#                exist, so it names the kind rather than a particular
+#                correlation:
+#                  0 = the MOUNTED MODEL's own -- microscopically supported, so
+#                      it comes WITH a kernel and can pair with it.  Which
+#                      thermodynamic route is a separate field, EOS_route,
+#                      because a route is a choice only here.
+#                  1 = a BULK-ONLY correlation: no c(r), no g(r), no functional.
+#                      It crosses the seam as a scalar and cannot supply a
+#                      kernel -- which is the single reason its whole
+#                      DCF_model >= 1 row is empty.  Today: MBWR.
+#                  2 = NONE.  Not an equation of state added on: the
+#                      functional's own bulk limit, with the residual term
+#                      identically zero.
+#
+# EOS_route      only for EOS = 0; refused otherwise, because a bulk-only fit
+#                has no route and "none" is not an added EOS at all.
+#                  0 = energy route (the default when omitted)
+#                  1 = compressibility route -- integrated from the model's OWN
+#                      kernel via d2 beta f/drho_i drho_j = -chat(0)
+#                [changed] this used to be EOS = 3.  One field was answering
+#                three questions at once -- is there an EOS, of what kind, by
+#                which route -- and EOS = 3 is now refused with the migration
+#                named in the message.
+#
+# What the two EOS = 0 routes are, since the choice is real:
+#   energy route          FMSA's own f_incore + f_outcore, from the Laplace
+#                         propagators G0red / G1L_shift and the contact values
+#                         g0(R) / g1(R).
+#   compressibility route integrated from the model's OWN kernel along the ray
+#                         rho(lambda) = lambda rho.  It touches NONE of those
+#                         four Laplace quantities -- all it needs is the kernel,
+#                         which DCF_model already supplies.
+#   Same model AND same potential; the gap between them is a property of the
+#   closure, not an error in either.  Measured: -12.9% (one component) and
+#   -16.8% (two) in beta f_tail, consistent with the +12% to +69% this project
+#   has measured for f'' against -chat(0).  Neither is "the" answer -- running
+#   both is how you see how much of a result is the closure rather than physics.
+#
+# And what EOS = 1 is today: MBWR, the Lennard-Jones equation of state of
+# Johnson, Zollweg & Gubbins (1993), 32 constants.  The prototype declared this
+# intent and never implemented it; here it is implemented.  Being a FIT is part
+# of what it is -- fitted over T* in [0.7, 6] and rho* up to ~1.25, and outside
+# that it is a 32-parameter extrapolation, which the engine reports rather than
+# passes off as a prediction.
+#
+# DCF_model      where the KERNEL comes from.  0 = mean field (c = -beta u),
+#                1 = FMSA's c^(1) at the bulk reference, 2 = the same with the
+#                reference density localised.
+#
+# Tail_average    the weight that averages the density entering the tail --
+#                 the third axis.  0 = the potential itself (the full non-local
+#                 convolution), 1 = delta (purely local), 2 = the sphere of
+#                 radius R_j.
+#
+#                 The value means the SAME thing in every cell.  What differs
+#                 is which of the three a cell can honour:
+#                   0  only for EOS = 2, DCF_model = 0, where it IS the mean
+#                      field.  That weight is indexed by the PAIR (i,j), so it
+#                      never yields one weighted density per species, and every
+#                      other rung needs exactly that.
+#                   1  the (2,0) cell, and also kWdaKernel / kWdaResidual /
+#                      kRdaResidual -- the three rungs that share one weighting
+#                      step (Functional::smooth).
+#                   2  the same four places; for the latter three it is what
+#                      they have always used.
+#                 kRda takes no value at all: it expands about the BULK
+#                 reference, so there is no weighted density to weight.
+#
+#                 OMIT the line to take each cell's own default -- that is
+#                 distinct from writing 0, and it is what keeps every existing
+#                 file computing exactly what it did before.
+#
+#                 [changed] Writing 0 outside the (2,0) cell used to be the
+#                 only accepted value there, and silently supplied the SPHERE.
+#                 It is now refused, because under one consistent reading it
+#                 asks for a weight those rungs cannot carry.  Write 2 for the
+#                 old behaviour, or omit the line.
+#
+# EOS and DCF_model are INDEPENDENT -- one says where the free energy comes
+# from, the other where the kernel does:
+#
+#                       DCF_model = 0       1              2
+#                       (mean field)   (FMSA c1)   (FMSA c1, local)
+#   EOS = 2 (none)         see below      kRda        kWdaKernel
+#   EOS = 1 (bulk-only)    kWdaResidual      --           --
+#   EOS = 0 (the model's)  kWdaResidual   kRdaResidual  kWdaKernelResidual
+#
+# EOS_route does not change which cell you are in -- both routes read the same
+# model -- so the EOS = 0 row covers all four of its combinations.
+#
+# The DCF_model = 2 column with an FMSA equation of state used to be empty and
+# is not any more: same model, same potential, so it was always well posed --
+# what it needed was a baseline following the localised kernel's own blend
+# rather than a second source.  The cells that remain empty are all empty for
+# ONE reason.  A BulkModel carries beta_u_tail, rda_kernel AND beta_f_tail
+# together, so EOS and DCF_model do not select two independent SOURCES -- they
+# select which parts of ONE mounted model get used.  MBWR rides the engine's LJ
+# fluid and FMSA's c^(1) rides the FMSA adapter; no single model has both.  So
+# the whole EOS = 1 row past DCF_model = 0 would mean taking the free energy
+# from one model and the kernel from another, which nothing here does.
+#
+# Worth knowing because it used to be SILENT: a file asking for EOS = 1 with an
+# FMSA kernel got FMSA's free energy while the run printed "EOS = 1 (MBWR)".
+# It is now an error naming both halves.  Mixing bulk methods is a PLANNED
+# feature (roadmap item 9), and the open question there is not how to dispatch
+# it but when it is meaningful at all -- every reachable cell today uses one
+# potential throughout, and a composite model breaks that by construction.
+#
+# The (2, 0) cell is
+# THREEFOLD degenerate -- kMeanField, kLocalDensity and kWdaFreeEnergy share
+# both a kernel and a free energy -- and Tail_average is what separates them:
+#
+#   Tail_average = 0  kMeanField      2 = kWdaFreeEnergy   1 = kLocalDensity
+#
+# Tail_average names the WEIGHT wherever a weight exists -- see above; what
+# differs between cells is only which of the three that cell can honour.
+#
+# Tail_average = 1 is a legitimate selection with a KNOWN outcome rather than a
+# good one: a purely local tail is not damped at large k, so its uniform bulk
+# is a saddle at typical state points and the solve is expected to fail.  That
+# failure is the result -- it is what makes the rung a null test.
+#
+EOS  DCF_model [EOS_route] [Bulk_model]
+2            0
+Mass(g/mol) Ds_Knudsen(m^2/s) MFV_parameter
+2.024              2E-8            0.712
+
+# ══ the cutoff block  ══════════════════════════════════════════
+# Cutoff is the FRAMEWORK-fluid range; 0 switches it off (see the header).
+Cutoff N3_cutoff
+0.0 0.99
+# ══ optional cutoffs ══════════════════════════════════════════
+# Delete these two lines and the file behaves exactly as the prototype's.
+# Recognised by its field count: 3 here, against 1 for the Kind_of_atoms line
+# that follows when it is absent.
+Fluid_fluid_cutoff(A)  Vext_exclusion(betaV)  Framework_tolerance(betaV)
+12.916                 50.0                   1e-2
+
+# 1 keeps the external field on disk and reuses it: the first run writes
+# <input>.<nx>x<ny>x<nz>.vext, later runs load it instead of re-summing 424
+# atoms over every cell (1.60 s at 52^3).  A file that does not belong to this
+# grid AND this framework is REFUSED, not silently recomputed -- see
+# include/cdft/vext_file.hpp.  --vext PATH does the same from the command line.
+Read_Vext  
+0
+
+# ══ the framework ════════════════════════════════════════════════════════
+# The `diameter(A)` column is an LJ SIGMA, not a diameter: it is mixed
+# arithmetically against the gas sigma.  Reading it as a diameter would halve
+# every framework atom.
+Kind_of_atoms
+1
+TypeID diameter(A) Epsilon(K)
+1	3.75	2125.0000	# the SITE: sigma = the fluid's, eps tunable (w3)
+Number_of_atoms Mass_MOF(g/mol)  Mass_Gas(g/mol)
+1               65.0000   44.01
+ID TypeID x y z
+1	1	15.00000	15.00000	15.00000	# the site, at the box centre
