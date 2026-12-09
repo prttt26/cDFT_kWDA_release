@@ -20,7 +20,8 @@ behind statements of its Supporting Information:
 Both programs evaluate the attractive functionals of the paper on a hard-sphere fundamental-measure
 reference, with the first-order mean spherical approximation (FMSA) of hard-core
 two-Yukawa fluids as the bulk model. The data behind the tables and figures, the analysis and
-plotting scripts, and the reference simulations are in a separate data record (Zenodo, DOI to be added).
+plotting scripts, and the reference simulations are in a separate data record (Zenodo,
+[doi:10.5281/zenodo.25026755](https://doi.org/10.5281/zenodo.25026755)).
 
 ## Building
 
